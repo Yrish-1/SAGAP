@@ -13,6 +13,7 @@ import com.example.sagap.readWifiDetails
 import com.example.sagap.runWifiTest
 import com.example.sagap.submitReport
 import com.example.sagap.ui.screens.report.IssueType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,53 +61,55 @@ class SagapViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshState() {
-        val context = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val context = getApplication<Application>()
 
-        // 1. Refresh live Wi-Fi connection info
-        val wifi = readWifiDetails(context)
-        val connected = com.example.sagap.isOnWifi(context)
-        val locEnabled = com.example.sagap.isLocationEnabled(context)
+            // 1. Refresh live Wi-Fi connection info
+            val wifi = readWifiDetails(context)
+            val connected = com.example.sagap.isOnWifi(context)
+            val locEnabled = com.example.sagap.isLocationEnabled(context)
 
-        val ssid = when {
-            wifi.ssid != null -> wifi.ssid
-            connected && !locEnabled -> "Enable Location for Wi-Fi Name"
-            connected -> "Connected Wi-Fi"
-            else -> "Wi-Fi Disconnected"
-        }
-        val band = wifi.band ?: "Wi-Fi"
-        val speed = wifi.linkSpeedMbps?.let { "Link speed $it Mbps" } ?: "Connected"
-        val details = if (connected) "$band · $speed" else "Connect to Wi-Fi to test speed"
+            val ssid = when {
+                wifi.ssid != null -> wifi.ssid
+                connected && !locEnabled -> "Enable Location for Wi-Fi Name"
+                connected -> "Connected Wi-Fi"
+                else -> "Wi-Fi Disconnected"
+            }
+            val band = wifi.band ?: "Wi-Fi"
+            val speed = wifi.linkSpeedMbps?.let { "Link speed $it Mbps" } ?: "Connected"
+            val details = if (connected) "$band · $speed" else "Connect to Wi-Fi to test speed"
 
-        // 2. Load stored test results from ResultStore
-        val storedBackendResults = com.example.sagap.ResultStore.load(context)
+            // 2. Load stored test results from ResultStore
+            val storedBackendResults = com.example.sagap.ResultStore.load(context)
 
-        val loadedUiResults = if (storedBackendResults.isNotEmpty()) {
-            storedBackendResults.map { backendResult ->
-                val matchedSpot = SampleData.spots.firstOrNull {
-                    it.name.contains(backendResult.spot, ignoreCase = true) || backendResult.spot.contains(it.name, ignoreCase = true)
-                } ?: SampleData.spots.first()
+            val loadedUiResults = if (storedBackendResults.isNotEmpty()) {
+                storedBackendResults.map { backendResult ->
+                    val matchedSpot = SampleData.spots.firstOrNull {
+                        it.name.contains(backendResult.spot, ignoreCase = true) || backendResult.spot.contains(it.name, ignoreCase = true)
+                    } ?: SampleData.spots.first()
 
-                TestResult(
-                    spotId = matchedSpot.id,
-                    downloadMbps = backendResult.mbps,
-                    pingMs = backendResult.pingMs.toInt(),
-                    signalDbm = backendResult.rssi ?: -65,
-                    timestamp = backendResult.timeMillis
+                    TestResult(
+                        spotId = matchedSpot.id,
+                        downloadMbps = backendResult.mbps,
+                        pingMs = backendResult.pingMs.toInt(),
+                        signalDbm = backendResult.rssi ?: -65,
+                        timestamp = backendResult.timeMillis
+                    )
+                }
+            } else {
+                SampleData.results
+            }
+
+            val last = loadedUiResults.firstOrNull()
+
+            _state.update {
+                it.copy(
+                    wifiInfo = WifiInfoUiState(ssid = ssid, details = details, isConnected = connected),
+                    results = loadedUiResults,
+                    history = loadedUiResults,
+                    lastResult = last ?: it.lastResult
                 )
             }
-        } else {
-            SampleData.results
-        }
-
-        val last = loadedUiResults.firstOrNull()
-
-        _state.update {
-            it.copy(
-                wifiInfo = WifiInfoUiState(ssid = ssid, details = details, isConnected = connected),
-                results = loadedUiResults,
-                history = loadedUiResults,
-                lastResult = last ?: it.lastResult
-            )
         }
     }
 
