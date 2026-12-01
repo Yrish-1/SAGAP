@@ -1,3 +1,5 @@
+<img src="[AGOS/Sagap_banner.webp](https://github.com/Yrish-1/SAGAP/blob/master/SAGAP_logo.jpg)" width="500" alt="SAGAP logo">
+
 # 📡 SAGAP — Smart Academic & Campus Study Spot Wi-Fi Guidance System
 **BatStateU Alangilan Campus**
 
