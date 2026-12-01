@@ -1,4 +1,4 @@
-<img src="SAGAP_logo.jpg" width="500" alt="SAGAP logo">
+<img src="SAGAP_logo.jpg" width="1000" alt="SAGAP logo">
 
 # 📡 SAGAP — Smart Academic & Campus Study Spot Wi-Fi Guidance System
 **BatStateU Alangilan Campus**
